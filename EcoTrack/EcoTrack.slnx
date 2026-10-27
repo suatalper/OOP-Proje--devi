@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="../EcoTrack.Models/EcoTrack.Models/EcoTrack.Models.csproj" />
+  <Project Path="EcoTrack/EcoTrack.csproj" />
+</Solution>
