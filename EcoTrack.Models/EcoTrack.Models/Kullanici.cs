@@ -1,4 +1,7 @@
-﻿namespace EcoTrack.Models
+﻿using System.ComponentModel.DataAnnotations;
+using System.Net.Mail;
+
+namespace EcoTrack.Models
 {
     public class Kullanici
     {
@@ -57,6 +60,10 @@
                 {
                     throw new ArgumentException("E-Posta alanı boş olamaz");
                 }
+                else if (! new EmailAddressAttribute().IsValid(value.Trim()))
+                {
+                    throw new ArgumentException("Geçerli bir E-Posta adresi giriniz");
+                }
                 else
                 {
                     Eposta = value.Trim();
@@ -88,6 +95,27 @@
         private string Rol;
         private float ToplamPuan;
 
+        public string KullanciRolu
+        {
+            get { return Rol; }
+        }
+
+        public float kullanciPuani
+        { 
+           get { return ToplamPuan; }      
+        }
+
+        public void puanekle(float puan)
+        {
+            if (puan <= 0)
+            {
+                throw new ArgumentException("Elenecek puan 0 veya 0 dan küçük olamaz");
+            }
+            else
+            {
+                ToplamPuan += puan;
+            }
+        }
 
 
         public Kullanici(string isim, string soyisim, string eposta, string sifre)
@@ -96,6 +124,8 @@
             this.soyisim = soyisim;
             this.eposta = eposta;
             this._sifre = sifre;
+            Rol = "Kullanıcı";
+            ToplamPuan = 0f;
 
             _sonid++;
             Id = _sonid;
