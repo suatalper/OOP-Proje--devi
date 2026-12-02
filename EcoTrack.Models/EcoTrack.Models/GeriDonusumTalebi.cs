@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Text;
 
@@ -6,25 +6,56 @@ namespace EcoTrack.Models
 {
     public class GeriDonusumTalebi
     {
+        #region 1 - Alanlar
+
         private static int _sayac = 0;
         private int Id;
+        private Kullanici _kullanici;
+        private AtikKategorisi _kategori;
+        private float Miktar;
+        private string Birim = string.Empty;
+        private string Adres = string.Empty;
+        private DateTime _talepTarihi;
+        private TalepDurumu _TalepDurumu;
+        private float Puan;
+        #endregion
+
+        #region 2 - Özellikler (property)
 
         public int TalepId
         {
-            get { return Id; }
+            get
+            {
+                return Id;
+            }
         }
 
-        // YENI KONU: Kullanici ve AtikKategorisi nesneleriyle iliski - sana birakildi.
+        public Kullanici TalepSahibi
+        {
+            get
+            {
+                return _kullanici;
+            }
+        }
 
-
-        private float Miktar;
+        public AtikKategorisi TalepAtikKategorisi
+        {
+            get
+            {
+                return _kategori;
+            }
+        }
 
         public float TalepMiktari
         {
-            get { return Miktar; }
-            set
+            get
             {
-                if (value <= 0)
+                return Miktar;
+            }
+
+            private set
+            {
+                if (!float.IsFinite(value) || value <= 0)
                 {
                     throw new ArgumentException("Miktar sifirdan buyuk olmalidir.");
                 }
@@ -35,12 +66,14 @@ namespace EcoTrack.Models
             }
         }
 
-        private string Birim = string.Empty;
-
         public string TalepBirimi
         {
-            get { return Birim; }
-            set
+            get
+            {
+                return Birim;
+            }
+
+            private set
             {
                 if (string.IsNullOrWhiteSpace(value))
                 {
@@ -57,12 +90,14 @@ namespace EcoTrack.Models
             }
         }
 
-        private string Adres = string.Empty;
-
         public string TalepAdresi
         {
-            get { return Adres; }
-            set
+            get
+            {
+                return Adres;
+            }
+
+            private set
             {
                 if (string.IsNullOrWhiteSpace(value))
                 {
@@ -75,34 +110,139 @@ namespace EcoTrack.Models
             }
         }
 
-        // YENI KONU: DateTime ile talep tarihi - sana birakildi.
+        public DateTime TalepTarihi
+        {
+            get
+            {
+                return _talepTarihi;
+            }
 
+            private set
+            {
+                if (value > DateTime.Now)
+                {
+                    throw new ArgumentException("Talep tarihi bugunden buyuk olamaz.");
+                }
+                else
+                {
+                    _talepTarihi = value;
+                }
+            }
+        }
 
-        // YENI KONU: TalepDurumu enum'u ve durum bilgisi - sana birakildi.
+        public TalepDurumu _TalepDurunu
+        {
+            get
+            {
+                return _TalepDurumu;
+            }
 
-
-        private float Puan;
+            private set
+            {
+                _TalepDurumu = value;
+            }
+        }
 
         public float KazanilanPuan
         {
-            get { return Puan; }
+            get
+            {
+                return Puan;
+            }
         }
 
-        // Bu kurucu simdilik yalnizca daha once kullandigimiz bilgileri aliyor.
-        // Nesne iliskilerini, tarihi ve durumu eklediginde kurucuyu da tamamlayacaksin.
-        public GeriDonusumTalebi(float miktar, string birim, string adres)
+        #endregion
+
+        #region 3 - Kurucu metot
+
+        public GeriDonusumTalebi(Kullanici kullanici, AtikKategorisi atikKategorisi, float miktar, string birim, string adres)
         {
+            if (kullanici == null)
+            {
+                throw new ArgumentException("Kullanıcı nesnesi boş olamaz.");
+            }
+
+            if (atikKategorisi == null)
+            {
+                throw new ArgumentException("Kategori nesnesi boş olamaz.");
+            }
+
+            _kullanici = kullanici;
+            _kategori = atikKategorisi;
             this.TalepMiktari = miktar;
             this.TalepBirimi = birim;
             this.TalepAdresi = adres;
-            Puan = 0f;
+            if (TalepBirimi != atikKategorisi._Birim)
+            {
+                throw new ArgumentException("Talebin birimi kategori birimiyle aynı olmalıdır.");
+            }
 
+            if (TalepBirimi == "adet" && miktar % 1 != 0)
+            {
+                throw new ArgumentException("Adet birimindeki miktar tam sayı olmalıdır.");
+            }
+
+            puanHesapla();
+            this.TalepTarihi = DateTime.Now;
+            this._TalepDurumu = TalepDurumu.Beklemede;
+            Puan = 0f;
             _sayac++;
             Id = _sayac;
         }
 
-        // YENI KONULAR: PuanHesapla, Onayla ve Reddet islemleri - sana birakildi.
-        // Baska nesnenin puanekle metodunu cagirma - sana birakildi.
+        #endregion
 
+        #region 4 - Metotlar
+
+        public float puanHesapla()
+        {
+            float hesaplananPuan = TalepMiktari * TalepAtikKategorisi._BirimBaınaPuan;
+            if (!float.IsFinite(hesaplananPuan))
+            {
+                throw new ArgumentException("Miktar veya birim puanı çok büyük.");
+            }
+
+            return hesaplananPuan;
+        }
+
+        public void Onayla()
+        {
+            if (_TalepDurumu != TalepDurumu.Beklemede)
+            {
+                throw new InvalidOperationException("Yalnızca bekleyen talepler onaylanabilir.");
+            }
+
+            float kazanilanPuan = puanHesapla();
+            if (kazanilanPuan > 0)
+            {
+                TalepSahibi.puanekle(kazanilanPuan);
+            }
+
+            Puan = kazanilanPuan;
+            _TalepDurunu = TalepDurumu.Onaylandi;
+        }
+
+        public void Reddet()
+        {
+            if (_TalepDurumu != TalepDurumu.Beklemede)
+            {
+                throw new InvalidOperationException("Yalnızca bekleyen talepler reddedilebilir.");
+            }
+
+            _TalepDurunu = TalepDurumu.Reddedildi;
+        }
+
+        #endregion
+
+        #region 5 - Durum seçenekleri (enum)
+
+        public enum TalepDurumu
+        {
+            Beklemede,
+            Onaylandi,
+            Reddedildi
+        }
+
+        #endregion
     }
 }

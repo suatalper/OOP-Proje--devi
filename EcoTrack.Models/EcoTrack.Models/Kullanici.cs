@@ -1,24 +1,38 @@
-﻿using System.ComponentModel.DataAnnotations;
-using System.Net.Mail;
+using System.ComponentModel.DataAnnotations;
 
 namespace EcoTrack.Models
 {
     public class Kullanici
     {
-        private int Id;
+        #region 1 - Alanlar
 
-        private static int _sonid = 0 ;
-        
+        private int Id;
+        private static int _sonid = 0;
+        private string Ad = string.Empty;
+        private string Soyad = string.Empty;
+        private string Eposta = string.Empty;
+        private string Sifre = string.Empty;
+        private string Rol = string.Empty;
+        private float ToplamPuan;
+        #endregion
+
+        #region 2 - Özellikler (property)
+
         public int KullancıID
         {
-            get { return Id; }
+            get
+            {
+                return Id;
+            }
         }
 
-        private string Ad;
-        
         public string isim
         {
-            get { return Ad; }
+            get
+            {
+                return Ad;
+            }
+
             set
             {
                 if (string.IsNullOrWhiteSpace(value))
@@ -27,16 +41,18 @@ namespace EcoTrack.Models
                 }
                 else
                 {
-                   Ad = value.Trim();
+                    Ad = value.Trim();
                 }
             }
         }
 
-        private string Soyad;
-
         public string soyisim
         {
-            get { return Soyad; }
+            get
+            {
+                return Soyad;
+            }
+
             set
             {
                 if (string.IsNullOrWhiteSpace(value))
@@ -50,17 +66,20 @@ namespace EcoTrack.Models
             }
         }
 
-        private string Eposta;
-
         public string eposta
         {
-            get { return Eposta; }
-            set {
+            get
+            {
+                return Eposta;
+            }
+
+            set
+            {
                 if (string.IsNullOrWhiteSpace(value))
                 {
                     throw new ArgumentException("E-Posta alanı boş olamaz");
                 }
-                else if (! new EmailAddressAttribute().IsValid(value.Trim()))
+                else if (!new EmailAddressAttribute().IsValid(value.Trim()))
                 {
                     throw new ArgumentException("Geçerli bir E-Posta adresi giriniz");
                 }
@@ -71,12 +90,15 @@ namespace EcoTrack.Models
             }
         }
 
-        private string Sifre;
-
-        public string _sifre
+        private string _sifre
         {
-            get {return Sifre; }
-            set {
+            get
+            {
+                return Sifre;
+            }
+
+            set
+            {
                 if (string.IsNullOrEmpty(value))
                 {
                     throw new ArgumentException("Şifre alanı boş olamaz ");
@@ -85,6 +107,10 @@ namespace EcoTrack.Models
                 {
                     throw new ArgumentException("Şifre Boşluk içeremez");
                 }
+                else if (value.Length < 8 || !value.Any(char.IsLetter) || !value.Any(char.IsDigit))
+                {
+                    throw new ArgumentException("Şifre en az 8 karakter, bir harf ve bir rakam içermelidir.");
+                }
                 else
                 {
                     Sifre = value;
@@ -92,31 +118,25 @@ namespace EcoTrack.Models
             }
         }
 
-        private string Rol;
-        private float ToplamPuan;
-
         public string KullanciRolu
         {
-            get { return Rol; }
+            get
+            {
+                return Rol;
+            }
         }
 
         public float kullanciPuani
-        { 
-           get { return ToplamPuan; }      
-        }
-
-        public void puanekle(float puan)
         {
-            if (puan <= 0)
+            get
             {
-                throw new ArgumentException("Elenecek puan 0 veya 0 dan küçük olamaz");
-            }
-            else
-            {
-                ToplamPuan += puan;
+                return ToplamPuan;
             }
         }
 
+        #endregion
+
+        #region 3 - Kurucu metot
 
         public Kullanici(string isim, string soyisim, string eposta, string sifre)
         {
@@ -126,10 +146,37 @@ namespace EcoTrack.Models
             this._sifre = sifre;
             Rol = "Kullanıcı";
             ToplamPuan = 0f;
-
             _sonid++;
             Id = _sonid;
         }
 
+        #endregion
+
+        #region 4 - Metotlar
+
+        public void puanekle(float puan)
+        {
+            if (!float.IsFinite(puan) || puan <= 0)
+            {
+                throw new ArgumentException("Eklenecek puan geçerli ve sıfırdan büyük olmalıdır.");
+            }
+            else
+            {
+                float yeniToplam = ToplamPuan + puan;
+                if (!float.IsFinite(yeniToplam))
+                {
+                    throw new ArgumentException("Toplam puan çok büyük.");
+                }
+
+                ToplamPuan = yeniToplam;
+            }
+        }
+
+        public bool SifreDogrula(string sifre)
+        {
+            return Sifre == sifre;
+        }
+
+        #endregion
     }
 }

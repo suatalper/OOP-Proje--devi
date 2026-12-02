@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Text;
 
@@ -6,49 +6,79 @@ namespace EcoTrack.Models
 {
     public class AtikKategorisi
     {
+        #region 1 - Alanlar
+
         private static int _sayac = 0;
         private int Id;
+        private string Ad = string.Empty;
+        private string Birim = string.Empty;
+        private float BirimBasinaPuan;
+        #endregion
+
+        #region 2 - Özellikler (property)
 
         public int KatagoreiID
         {
-            get { return Id; }
+            get
+            {
+                return Id;
+            }
         }
-        private string Ad;
 
-        public string isim { 
-            get { return Ad; }
-            set {
-                if (Ad != value) { 
-                    Ad = value.Trim();
-                }
-                else
+        public string isim
+        {
+            get
+            {
+                return Ad;
+            }
+
+            set
+            {
+                if (string.IsNullOrWhiteSpace(value))
                 {
                     throw new ArgumentException("Ad alanı boş olamaz");
                 }
+
+                Ad = value.Trim();
             }
         }
-        private string Birim;
 
-        public string _Birim {
-            get { return Birim; }
-            set { 
-                if (value.ToUpper() == "KG" || value.ToUpper() == "ADET") {
-                    Birim = value;
+        public string _Birim
+        {
+            get
+            {
+                return Birim;
+            }
+
+            set
+            {
+                if (string.IsNullOrWhiteSpace(value))
+                {
+                    throw new ArgumentException("Birim boş olamaz.");
+                }
+                else if (value.Trim().ToUpper() == "KG" || value.Trim().ToUpper() == "ADET")
+                {
+                    Birim = value.Trim().ToLower();
                 }
                 else
                 {
-                    throw new ArgumentException("Sadece Kg veya Adet Girilebilri");
+                    throw new ArgumentException("Sadece kg veya adet girilebilir.");
                 }
-            }                
+            }
         }
-        private float BirimBasinaPuan;
-        public float _BirimBaınaPuan {
-            get { return BirimBasinaPuan; }
+
+        public float _BirimBaınaPuan
+        {
+            get
+            {
+                return BirimBasinaPuan;
+            }
+
             set
             {
-                if (value < 0)
+                if (!float.IsFinite(value) || value < 0)
                 {
-                    throw new ArgumentException("Puan Negatif Olamaz");
+                    throw new ArgumentException("Puan geçerli ve sıfır veya daha büyük olmalıdır.");
                 }
                 else
                 {
@@ -57,14 +87,19 @@ namespace EcoTrack.Models
             }
         }
 
-        public AtikKategorisi(string isim , string birim ,float BirimBasinaPuan)
+        #endregion
+
+        #region 3 - Kurucu metot
+
+        public AtikKategorisi(string isim, string birim, float BirimBasinaPuan)
         {
-            this.isim = isim.Trim();
+            this.isim = isim;
             this._Birim = birim;
             this._BirimBaınaPuan = BirimBasinaPuan;
-
             _sayac++;
             Id = _sayac;
         }
+
+        #endregion
     }
 }
