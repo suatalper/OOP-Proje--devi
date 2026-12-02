@@ -124,6 +124,10 @@ namespace EcoTrack.Models
             {
                 return Rol;
             }
+            set
+            { 
+                Rol = value;
+            }
         }
 
         public float kullanciPuani
