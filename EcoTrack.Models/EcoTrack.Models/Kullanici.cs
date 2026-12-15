@@ -182,5 +182,18 @@ namespace EcoTrack.Models
         }
 
         #endregion
+
+
+        protected string TamAdGetir()
+        {
+            string tamAd = $"{isim} {soyisim}";
+            return tamAd;
+        }
+
+        public virtual string KendiniTanit()
+        {
+            return "Ben bir kullanıcıyım.";
+        }
+
     }
 }

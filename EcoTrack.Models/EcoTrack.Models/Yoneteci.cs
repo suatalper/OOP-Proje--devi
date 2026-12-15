@@ -4,7 +4,7 @@ using System.Text;
 
 namespace EcoTrack.Models
 {
-    public class Yoneteci : Kullanici
+    public sealed class Yoneteci : Kullanici
     {
         public Yoneteci(string ad, string soyad, string eposta, string sifre) : base(ad, soyad, eposta, sifre)
         {
@@ -29,6 +29,15 @@ namespace EcoTrack.Models
             }
 
             talep.Reddet();
+        }
+
+        public string AdSoyadGetir() { 
+           return TamAdGetir();
+        }
+        
+        public override string KendiniTanit()
+        {
+            return $"Ben {AdSoyadGetir()}, bir yöneticiyim.";
         }
     }
 }
