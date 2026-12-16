@@ -11,7 +11,7 @@ namespace EcoTrack.Models
             KullanciRolu = "Yonetici";
         }
 
-        public void TalepOnayla(GeriDonusumTalebi talep)
+        public void TalepOnayla(IDegerlendirilebilir talep)
         {
             if (talep == null)
             {
@@ -21,7 +21,7 @@ namespace EcoTrack.Models
             talep.Onayla();
         }
 
-        public void TalepReddet(GeriDonusumTalebi talep)
+        public void TalepReddet(IDegerlendirilebilir talep)
         {
             if (talep == null)
             {

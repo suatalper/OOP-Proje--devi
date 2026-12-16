@@ -4,7 +4,7 @@ using System.Text;
 
 namespace EcoTrack.Models
 {
-    public class GeriDonusumTalebi
+    public class GeriDonusumTalebi : IDegerlendirilebilir
     {
         #region 1 - Alanlar
 
