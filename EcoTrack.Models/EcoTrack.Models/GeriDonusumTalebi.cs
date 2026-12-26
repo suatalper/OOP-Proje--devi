@@ -151,11 +151,14 @@ namespace EcoTrack.Models
             }
         }
 
+        public string TalepAlimZamani { get; }
+        public string TalepNotu { get; }
+
         #endregion
 
         #region 3 - Kurucu metot
 
-        public GeriDonusumTalebi(Kullanici kullanici, AtikKategorisi atikKategorisi, float miktar, string birim, string adres)
+        public GeriDonusumTalebi(Kullanici kullanici, AtikKategorisi atikKategorisi, float miktar, string birim, string adres, string alimZamani = "", string not = "")
         {
             if (kullanici == null)
             {
@@ -172,6 +175,8 @@ namespace EcoTrack.Models
             this.TalepMiktari = miktar;
             this.TalepBirimi = birim;
             this.TalepAdresi = adres;
+            TalepAlimZamani = alimZamani.Trim();
+            TalepNotu = not.Trim();
             if (TalepBirimi != atikKategorisi._Birim)
             {
                 throw new ArgumentException("Talebin birimi kategori birimiyle aynı olmalıdır.");

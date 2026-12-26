@@ -1,51 +1,38 @@
 namespace EcoTrack;
 
+using EcoTrack.Models;
+
 public partial class Form1 : Form
 {
-    private sealed class DemoUser(string firstName, string lastName, string email, string password, bool isAdmin = false)
-    {
-        public string FirstName { get; } = firstName;
-        public string LastName { get; } = lastName;
-        public string Email { get; } = email;
-        public string Password { get; } = password;
-        public bool IsAdmin { get; } = isAdmin;
-        public string FullName => $"{FirstName} {LastName}";
-    }
-
-    private sealed class WasteCategory(string name, string unit, int pointsPerUnit)
-    {
-        public string Name { get; } = name;
-        public string Unit { get; } = unit;
-        public int PointsPerUnit { get; } = pointsPerUnit;
-    }
-
-    private sealed class RecyclingRequest(string id, DemoUser user, string category, decimal quantity,
-        string unit, string address, string pickupTime, string note, DateTime createdAt, string status, int points)
-    {
-        public string Id { get; } = id;
-        public DemoUser User { get; } = user;
-        public string Category { get; } = category;
-        public decimal Quantity { get; } = quantity;
-        public string Unit { get; } = unit;
-        public string Address { get; } = address;
-        public string PickupTime { get; } = pickupTime;
-        public string Note { get; } = note;
-        public DateTime CreatedAt { get; } = createdAt;
-        public string Status { get; set; } = status;
-        public int Points { get; set; } = points;
-    }
-
-    private readonly List<DemoUser> _users = [];
-    private readonly List<WasteCategory> _categories = [];
-    private readonly List<RecyclingRequest> _requests = [];
-    private DemoUser? _currentUser;
+    private readonly List<Kullanici> _users = [];
+    private readonly List<AtikKategorisi> _categories = [];
+    private readonly List<GeriDonusumTalebi> _requests = [];
+    private Kullanici? _currentUser;
     private bool _adminSelected;
+
+    private static string FullName(Kullanici user) => $"{user.isim} {user.soyisim}";
+    private static string RequestId(GeriDonusumTalebi request) => $"TLP-{request.TalepId:0000}";
+    private static string Status(GeriDonusumTalebi request) => request._TalepDurunu switch
+    {
+        GeriDonusumTalebi.TalepDurumu.Beklemede => "Bekliyor",
+        GeriDonusumTalebi.TalepDurumu.Onaylandi => "Onaylandı",
+        _ => "Reddedildi"
+    };
 
     public Form1()
     {
         InitializeComponent();
         StartPosition = FormStartPosition.CenterScreen;
+        screenTabs.Selecting += (_, e) =>
+        {
+            var adminPage = e.TabPage == pageAdminDashboard || e.TabPage == pageRequests || e.TabPage == pageCategories;
+            var userPage = e.TabPage == pageUserDashboard || e.TabPage == pageNewRequest || e.TabPage == pageHistory;
+            if ((adminPage && _currentUser is not Yoneteci) ||
+                (userPage && (_currentUser is null || _currentUser is Yoneteci)))
+                e.Cancel = true;
+        };
         SeedDemoData();
+        cmbCategory.SelectedIndexChanged += (_, _) => cmbUnit.SelectedItem = (cmbCategory.SelectedItem as AtikKategorisi)?._Birim ?? "kg";
         btnFilterRequests.Click += (_, _) => RefreshAdminRequests();
         requestsGrid.SelectionChanged += (_, _) => ShowSelectedRequest();
         RefreshAllScreens();
@@ -54,24 +41,26 @@ public partial class Form1 : Form
 
     private void SeedDemoData()
     {
-        var user = new DemoUser("Ayşe", "Yılmaz", "ayse.yilmaz@ogrenci.edu.tr", "1234");
-        var admin = new DemoUser("Emre", "Demir", "admin@ecotrack.local", "1234", true);
+        var user = new Kullanici("Ayşe", "Yılmaz", "ayse.yilmaz@ogrenci.edu.tr", "Abc12345");
+        var admin = new Yoneteci("Emre", "Demir", "admin@ecotrack.local", "Abc12345");
         _users.AddRange([user, admin]);
         _categories.AddRange([
             new("Plastik", "kg", 10), new("Kâğıt", "kg", 5), new("Cam", "kg", 8),
             new("Metal", "kg", 12), new("Elektronik", "adet", 25)
         ]);
-        _requests.AddRange([
-            new("TLP-0128", user, "Plastik", 2.4m, "kg", "Örnek Mahallesi, No: 12", "Hafta içi 09.00–17.00", "Şişeler temizlendi.", DateTime.Today, "Bekliyor", 0),
-            new("TLP-0127", user, "Kâğıt", 5m, "kg", "Örnek Mahallesi, No: 12", "Hafta içi 09.00–17.00", "Gazete ve karton.", DateTime.Today.AddDays(-2), "Onaylandı", 25),
-            new("TLP-0126", user, "Elektronik", 1m, "adet", "Örnek Mahallesi, No: 12", "Cumartesi", "Eski küçük ev aleti.", DateTime.Today.AddDays(-5), "Reddedildi", 0)
-        ]);
+        _requests.Add(new GeriDonusumTalebi(user, _categories[0], 2.4f, "kg", "Örnek Mahallesi, No: 12", "Hafta içi 09.00–17.00", "Şişeler temizlendi."));
+        var approved = new GeriDonusumTalebi(user, _categories[1], 5f, "kg", "Örnek Mahallesi, No: 12", "Hafta içi 09.00–17.00", "Gazete ve karton.");
+        admin.TalepOnayla(approved);
+        _requests.Add(approved);
+        var rejected = new GeriDonusumTalebi(user, _categories[4], 1f, "adet", "Örnek Mahallesi, No: 12", "Cumartesi", "Eski küçük ev aleti.");
+        admin.TalepReddet(rejected);
+        _requests.Add(rejected);
     }
 
     private void ShowDemoLoginInfo()
     {
-        loginInfoText.Text = "Demo kullanıcı: ayse.yilmaz@ogrenci.edu.tr / 1234\nDemo yönetici: admin@ecotrack.local / 1234";
-        txtPassword.Text = "1234";
+        loginInfoText.Text = "Demo kullanıcı: ayse.yilmaz@ogrenci.edu.tr / Abc12345\nDemo yönetici: admin@ecotrack.local / Abc12345";
+        txtPassword.Text = "Abc12345";
     }
 
     private void roleUser_Click(object? sender, EventArgs e)
@@ -94,8 +83,8 @@ public partial class Form1 : Form
 
     private void btnLogin_Click(object? sender, EventArgs e)
     {
-        var user = _users.FirstOrDefault(x => x.Email.Equals(txtEmail.Text.Trim(), StringComparison.OrdinalIgnoreCase)
-            && x.Password == txtPassword.Text && x.IsAdmin == _adminSelected);
+        var user = _users.FirstOrDefault(x => x.eposta.Equals(txtEmail.Text.Trim(), StringComparison.OrdinalIgnoreCase)
+            && x.SifreDogrula(txtPassword.Text) && (x is Yoneteci) == _adminSelected);
         if (user is null)
         {
             MessageBox.Show("E-posta, şifre veya hesap türü hatalı. Giriş ekranındaki demo hesaplarını kullanabilirsiniz.", "EcoTrack", MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -104,7 +93,7 @@ public partial class Form1 : Form
 
         _currentUser = user;
         RefreshAllScreens();
-        screenTabs.SelectedTab = user.IsAdmin ? pageAdminDashboard : pageUserDashboard;
+        screenTabs.SelectedTab = user is Yoneteci ? pageAdminDashboard : pageUserDashboard;
     }
 
     private void linkRegister_Click(object? sender, EventArgs e) => screenTabs.SelectedTab = pageRegister;
@@ -134,13 +123,21 @@ public partial class Form1 : Form
             MessageBox.Show("Lütfen zorunlu alanları doldurun ve şifrelerin eşleştiğini kontrol edin.", "EcoTrack", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
-        if (_users.Any(x => x.Email.Equals(email, StringComparison.OrdinalIgnoreCase)))
+        if (_users.Any(x => x.eposta.Equals(email, StringComparison.OrdinalIgnoreCase)))
         {
             MessageBox.Show("Bu e-posta ile bu oturumda zaten bir hesap oluşturulmuş.", "EcoTrack", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
 
-        _currentUser = new DemoUser(firstName, lastName, email, password);
+        try
+        {
+            _currentUser = new Kullanici(firstName, lastName, email, password, txtPhone.Text);
+        }
+        catch (ArgumentException ex)
+        {
+            MessageBox.Show(ex.Message, "EcoTrack", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
         _users.Add(_currentUser);
         RefreshAllScreens();
         screenTabs.SelectedTab = pageUserDashboard;
@@ -149,27 +146,34 @@ public partial class Form1 : Form
 
     private void btnSubmitRequest_Click(object? sender, EventArgs e)
     {
-        if (_currentUser is null || _currentUser.IsAdmin)
+        if (_currentUser is null || _currentUser is Yoneteci)
         {
             MessageBox.Show("Önce kullanıcı hesabıyla giriş yapın.", "EcoTrack", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
-        if (cmbCategory.SelectedItem is not WasteCategory category || !decimal.TryParse(txtQuantity.Text.Trim(), out var quantity)
+        if (cmbCategory.SelectedItem is not AtikKategorisi category || !float.TryParse(txtQuantity.Text.Trim(), out var quantity)
             || quantity <= 0 || string.IsNullOrWhiteSpace(txtAddress.Text))
         {
             MessageBox.Show("Kategori seçin; geçerli, sıfırdan büyük miktar ve toplama adresi girin.", "EcoTrack", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
 
-        var idNumber = _requests.Count == 0 ? 1 : _requests.Max(x => int.Parse(x.Id.AsSpan(4))) + 1;
-        _requests.Insert(0, new RecyclingRequest($"TLP-{idNumber:0000}", _currentUser, category.Name, quantity,
-            cmbUnit.Text, txtAddress.Text.Trim(), txtTime.Text.Trim(), txtRequestNote.Text.Trim(), DateTime.Now, "Bekliyor", 0));
+        try
+        {
+            _requests.Insert(0, new GeriDonusumTalebi(_currentUser, category, quantity,
+                cmbUnit.Text, txtAddress.Text, txtTime.Text, txtRequestNote.Text));
+        }
+        catch (ArgumentException ex)
+        {
+            MessageBox.Show(ex.Message, "EcoTrack", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
         txtQuantity.Clear();
         txtAddress.Clear();
         txtRequestNote.Clear();
         RefreshAllScreens();
         screenTabs.SelectedTab = pageHistory;
-        MessageBox.Show("Talebiniz demo oturumuna eklendi. Yönetici hesabıyla giriş yaparak inceleyebilirsiniz.", "EcoTrack", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        MessageBox.Show("Talebiniz eklendi. Yönetici hesabıyla giriş yaparak inceleyebilirsiniz.", "EcoTrack", MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
 
     private void btnApprove_Click(object? sender, EventArgs e) => UpdateSelectedRequest("Onaylandı");
@@ -177,29 +181,40 @@ public partial class Form1 : Form
 
     private void UpdateSelectedRequest(string status)
     {
-        if (requestsGrid.CurrentRow?.Tag is not RecyclingRequest request)
+        if (SelectedRequest() is not GeriDonusumTalebi request || _currentUser is not Yoneteci admin)
         {
             MessageBox.Show("Önce listeden bir talep seçin.", "EcoTrack", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
-        if (request.Status != "Bekliyor")
+        if (request._TalepDurunu != GeriDonusumTalebi.TalepDurumu.Beklemede)
         {
             MessageBox.Show("Yalnızca bekleyen talepler güncellenebilir.", "EcoTrack", MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
 
-        request.Status = status;
-        request.Points = status == "Onaylandı"
-            ? (int)Math.Round(request.Quantity * (_categories.FirstOrDefault(x => x.Name == request.Category)?.PointsPerUnit ?? 0), MidpointRounding.AwayFromZero)
-            : 0;
+        try
+        {
+            if (status == "Onaylandı") admin.TalepOnayla(request);
+            else admin.TalepReddet(request);
+        }
+        catch (InvalidOperationException ex)
+        {
+            MessageBox.Show(ex.Message, "EcoTrack", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
         RefreshAllScreens();
     }
 
     private void btnNewCategory_Click(object? sender, EventArgs e)
     {
+        if (_currentUser is not Yoneteci)
+        {
+            MessageBox.Show("Bu işlem için yönetici hesabıyla giriş yapın.", "EcoTrack", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
         var name = Prompt("Yeni kategori adı:", "Kategori ekle");
         if (string.IsNullOrWhiteSpace(name)) return;
-        if (_categories.Any(x => x.Name.Equals(name.Trim(), StringComparison.OrdinalIgnoreCase)))
+        if (_categories.Any(x => x.isim.Equals(name.Trim(), StringComparison.OrdinalIgnoreCase)))
         {
             MessageBox.Show("Bu kategori zaten mevcut.", "EcoTrack", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
@@ -212,7 +227,15 @@ public partial class Form1 : Form
             MessageBox.Show("Puan sıfır veya daha büyük bir tam sayı olmalı.", "EcoTrack", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
-        _categories.Add(new WasteCategory(name.Trim(), unit.Trim(), points));
+        try
+        {
+            _categories.Add(new AtikKategorisi(name, unit, points));
+        }
+        catch (ArgumentException ex)
+        {
+            MessageBox.Show(ex.Message, "EcoTrack", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
         RefreshAllScreens();
     }
 
@@ -240,60 +263,64 @@ public partial class Form1 : Form
 
     private void RefreshCategoryChoices()
     {
-        var selected = (cmbCategory.SelectedItem as WasteCategory)?.Name;
+        var selected = (cmbCategory.SelectedItem as AtikKategorisi)?.isim;
         cmbCategory.Items.Clear();
         foreach (var category in _categories) cmbCategory.Items.Add(category);
-        cmbCategory.DisplayMember = nameof(WasteCategory.Name);
-        cmbCategory.SelectedItem = _categories.FirstOrDefault(x => x.Name == selected) ?? _categories.FirstOrDefault();
+        cmbCategory.DisplayMember = nameof(AtikKategorisi.isim);
+        cmbCategory.SelectedItem = _categories.FirstOrDefault(x => x.isim == selected) ?? _categories.FirstOrDefault();
         cmbFilterCategory.Items.Clear();
         cmbFilterCategory.Items.Add("Tüm kategoriler");
-        cmbFilterCategory.Items.AddRange(_categories.Select(x => (object)x.Name).ToArray());
+        cmbFilterCategory.Items.AddRange(_categories.Select(x => (object)x.isim).ToArray());
         if (cmbFilterCategory.Items.Count > 0) cmbFilterCategory.SelectedIndex = 0;
-        cmbUnit.SelectedItem ??= "kg";
+        cmbUnit.SelectedItem = (cmbCategory.SelectedItem as AtikKategorisi)?._Birim ?? "kg";
     }
 
     private void RefreshUserViews()
     {
         var user = _currentUser;
-        if (user is null || user.IsAdmin) return;
-        var mine = _requests.Where(x => x.User == user).OrderByDescending(x => x.CreatedAt).ToList();
-        var approved = mine.Where(x => x.Status == "Onaylandı").ToList();
-        var points = approved.Sum(x => x.Points);
-        var weight = approved.Where(x => x.Unit == "kg").Sum(x => x.Quantity);
-        userGreeting.Text = $"Merhaba, {user.FirstName}!";
+        if (user is null || user is Yoneteci) return;
+        var mine = _requests.Where(x => x.TalepSahibi == user).OrderByDescending(x => x.TalepTarihi).ToList();
+        var approved = mine.Where(x => x._TalepDurunu == GeriDonusumTalebi.TalepDurumu.Onaylandi).ToList();
+        var points = user.kullanciPuani;
+        var weight = approved.Where(x => x.TalepBirimi == "kg").Sum(x => x.TalepMiktari);
+        userGreeting.Text = $"Merhaba, {user.isim}!";
         userGreetingSub.Text = "Geri dönüşüm katkınızı ve taleplerinizi buradan takip edin.";
-        foreach (var profile in new[] { udProfile, nrProfile, uhProfile }) profile.Text = $"{user.FullName}\nNormal Kullanıcı";
+        foreach (var profile in new[] { udProfile, nrProfile, uhProfile }) profile.Text = $"{FullName(user)}\nNormal Kullanıcı";
         pointsValue.Text = points.ToString("N0");
         approvedValue.Text = approved.Count.ToString();
-        pendingValue.Text = mine.Count(x => x.Status == "Bekliyor").ToString();
+        pendingValue.Text = mine.Count(x => x._TalepDurunu == GeriDonusumTalebi.TalepDurumu.Beklemede).ToString();
         weightValue.Text = $"{weight:N1} kg";
+        var monthWeight = approved.Where(x => x.TalepBirimi == "kg" &&
+            x.TalepTarihi.Month == DateTime.Today.Month && x.TalepTarihi.Year == DateTime.Today.Year)
+            .Sum(x => x.TalepMiktari);
+        userGoalText.Text = $"Bu ay {monthWeight:N1} kg geri dönüştürdünüz.\n\n50 kg hedefin %{Math.Min(100, monthWeight / 50f * 100f):N0}'i tamamlandı.";
         pointsFoot.Text = "Onaylanan taleplerden";
         approvedFoot.Text = "Onaylanan talepler";
         pendingFoot.Text = "Yönetici incelemesi bekliyor";
-        weightFoot.Text = $"{approved.Select(x => x.Category).Distinct().Count()} farklı atık kategorisi";
-        userRecentText.Text = mine.Count == 0 ? "Henüz talebiniz yok." : string.Join("\n", mine.Take(3).Select(x => $"{x.Id} • {x.Category} • {x.Quantity:N1} {x.Unit} • {x.Status}"));
+        weightFoot.Text = $"{approved.Select(x => x.TalepAtikKategorisi).Distinct().Count()} farklı atık kategorisi";
+        userRecentText.Text = mine.Count == 0 ? "Henüz talebiniz yok." : string.Join("\n", mine.Take(3).Select(x => $"{RequestId(x)} • {x.TalepAtikKategorisi.isim} • {x.TalepMiktari:N1} {x.TalepBirimi} • {Status(x)}"));
         historyMetricValue.Text = points.ToString("N0");
         historyMetricFoot.Text = "Onaylanan taleplerden";
         historyGrid.Rows.Clear();
         foreach (var request in mine)
-            historyGrid.Rows.Add(request.Id, request.CreatedAt.ToString("dd MMM yyyy"), request.Category,
-                $"{request.Quantity:N1} {request.Unit}", request.Status, request.Points);
+            historyGrid.Rows.Add(RequestId(request), request.TalepTarihi.ToString("dd MMM yyyy"), request.TalepAtikKategorisi.isim,
+                $"{request.TalepMiktari:N1} {request.TalepBirimi}", Status(request), request.KazanilanPuan);
     }
 
     private void RefreshAdminViews()
     {
         adminTotalValue.Text = _requests.Count.ToString();
-        adminTotalFoot.Text = $"{_requests.Count(x => x.Status == "Onaylandı")} onaylı • {_requests.Count(x => x.Status == "Bekliyor")} bekleyen • {_requests.Count(x => x.Status == "Reddedildi")} reddedilmiş";
-        var approved = _requests.Where(x => x.Status == "Onaylandı").ToList();
-        adminWeightValue.Text = $"{approved.Where(x => x.Unit == "kg").Sum(x => x.Quantity):N1} kg";
-        adminWeightFoot.Text = $"Elektronik atık: {approved.Where(x => x.Category == "Elektronik").Sum(x => x.Quantity):N0} adet";
-        adminPointsValue.Text = approved.Sum(x => x.Points).ToString("N0");
-        adminUsersValue.Text = _users.Count(x => !x.IsAdmin).ToString();
-        adminUsersFoot.Text = "Demo kullanıcı hesapları";
-        dashboardReviewRequests.Text = $"Talepleri incele ({_requests.Count(x => x.Status == "Bekliyor")})";
-        adminRecentText.Text = _requests.Count == 0 ? "Henüz talep yok." : string.Join("\n", _requests.OrderByDescending(x => x.CreatedAt).Take(3).Select(x => $"{x.Id} • {x.Category} • {x.Quantity:N1} {x.Unit} • {x.Status}"));
-        adminSummaryText.Text = $"Bekleyen talepler: {_requests.Count(x => x.Status == "Bekliyor")}\nAktif kategoriler: {_categories.Count}\nOturum içi demo verileri";
-        foreach (var profile in new[] { adProfile, arProfile, acProfile }) profile.Text = _currentUser?.IsAdmin == true ? $"{_currentUser.FullName}\nYönetici" : "Emre Demir\nYönetici";
+        adminTotalFoot.Text = $"{_requests.Count(x => x._TalepDurunu == GeriDonusumTalebi.TalepDurumu.Onaylandi)} onaylı • {_requests.Count(x => x._TalepDurunu == GeriDonusumTalebi.TalepDurumu.Beklemede)} bekleyen • {_requests.Count(x => x._TalepDurunu == GeriDonusumTalebi.TalepDurumu.Reddedildi)} reddedilmiş";
+        var approved = _requests.Where(x => x._TalepDurunu == GeriDonusumTalebi.TalepDurumu.Onaylandi).ToList();
+        adminWeightValue.Text = $"{approved.Where(x => x.TalepBirimi == "kg").Sum(x => x.TalepMiktari):N1} kg";
+        adminWeightFoot.Text = $"Elektronik atık: {approved.Where(x => x.TalepAtikKategorisi.isim == "Elektronik").Sum(x => x.TalepMiktari):N0} adet";
+        adminPointsValue.Text = approved.Sum(x => x.KazanilanPuan).ToString("N0");
+        adminUsersValue.Text = _users.Count(x => x is not Yoneteci).ToString();
+        adminUsersFoot.Text = "Kullanıcı hesapları";
+        dashboardReviewRequests.Text = $"Talepleri incele ({_requests.Count(x => x._TalepDurunu == GeriDonusumTalebi.TalepDurumu.Beklemede)})";
+        adminRecentText.Text = _requests.Count == 0 ? "Henüz talep yok." : string.Join("\n", _requests.OrderByDescending(x => x.TalepTarihi).Take(3).Select(x => $"{RequestId(x)} • {x.TalepAtikKategorisi.isim} • {x.TalepMiktari:N1} {x.TalepBirimi} • {Status(x)}"));
+        adminSummaryText.Text = $"Bekleyen talepler: {_requests.Count(x => x._TalepDurunu == GeriDonusumTalebi.TalepDurumu.Beklemede)}\nAktif kategoriler: {_categories.Count}\nOturum içi veriler";
+        foreach (var profile in new[] { adProfile, arProfile, acProfile }) profile.Text = _currentUser is Yoneteci ? $"{FullName(_currentUser)}\nYönetici" : "Emre Demir\nYönetici";
     }
 
     private void RefreshAdminRequests()
@@ -302,31 +329,44 @@ public partial class Form1 : Form
         var status = cmbFilterStatus.SelectedItem?.ToString() ?? "Tüm durumlar";
         var category = cmbFilterCategory.SelectedItem?.ToString() ?? "Tüm kategoriler";
         var filtered = _requests.Where(x =>
-            (string.IsNullOrWhiteSpace(search) || x.Id.Contains(search, StringComparison.OrdinalIgnoreCase) || x.User.FullName.Contains(search, StringComparison.OrdinalIgnoreCase))
-            && (status == "Tüm durumlar" || x.Status == status)
-            && (category == "Tüm kategoriler" || x.Category == category)).ToList();
+            (string.IsNullOrWhiteSpace(search) || RequestId(x).Contains(search, StringComparison.OrdinalIgnoreCase) || FullName(x.TalepSahibi).Contains(search, StringComparison.OrdinalIgnoreCase))
+            && (status == "Tüm durumlar" || Status(x) == status)
+            && (category == "Tüm kategoriler" || x.TalepAtikKategorisi.isim == category)).ToList();
         requestsGrid.Rows.Clear();
         foreach (var request in filtered)
         {
-            var index = requestsGrid.Rows.Add(request.Id, request.User.FullName, request.Category,
-                $"{request.Quantity:N1} {request.Unit}", request.CreatedAt.ToString("dd MMM yyyy"), request.Status);
+            var index = requestsGrid.Rows.Add(RequestId(request), FullName(request.TalepSahibi), request.TalepAtikKategorisi.isim,
+                $"{request.TalepMiktari:N1} {request.TalepBirimi}", request.TalepTarihi.ToString("dd MMM yyyy"), Status(request));
             requestsGrid.Rows[index].Tag = request;
         }
-        if (requestsGrid.Rows.Count > 0) requestsGrid.Rows[0].Selected = true;
+        if (requestsGrid.Rows.Count > 0)
+        {
+            requestsGrid.CurrentCell = requestsGrid.Rows[0].Cells[0];
+            requestsGrid.Rows[0].Selected = true;
+        }
         ShowSelectedRequest();
     }
 
+    private GeriDonusumTalebi? SelectedRequest() =>
+        (requestsGrid.SelectedRows.Cast<DataGridViewRow>().FirstOrDefault()?.Tag ?? requestsGrid.CurrentRow?.Tag)
+        as GeriDonusumTalebi;
+
     private void ShowSelectedRequest()
     {
-        if (requestsGrid.CurrentRow?.Tag is not RecyclingRequest request) return;
-        selectedRequestTitle.Text = $"Seçili talep • {request.Id}";
-        selectedRequestText.Text = $"{request.User.FullName}\n{request.Category} • {request.Quantity:N1} {request.Unit}\n{request.CreatedAt:dd MMMM yyyy}\n\nAdres: {request.Address}\nAlım zamanı: {request.PickupTime}\nNot: {(string.IsNullOrWhiteSpace(request.Note) ? "Yok" : request.Note)}\nDurum: {request.Status}";
+        if (SelectedRequest() is not GeriDonusumTalebi request)
+        {
+            selectedRequestTitle.Text = "Talep seçin";
+            selectedRequestText.Text = "";
+            return;
+        }
+        selectedRequestTitle.Text = $"Seçili talep • {RequestId(request)}";
+        selectedRequestText.Text = $"{FullName(request.TalepSahibi)}\n{request.TalepAtikKategorisi.isim} • {request.TalepMiktari:N1} {request.TalepBirimi}\n{request.TalepTarihi:dd MMMM yyyy}\n\nAdres: {request.TalepAdresi}\nAlım zamanı: {request.TalepAlimZamani}\nNot: {(string.IsNullOrWhiteSpace(request.TalepNotu) ? "Yok" : request.TalepNotu)}\nDurum: {Status(request)}";
     }
 
     private void RefreshCategories()
     {
         categoriesGrid.Rows.Clear();
         foreach (var category in _categories)
-            categoriesGrid.Rows.Add(category.Name, category.Unit, category.PointsPerUnit, "Aktif");
+            categoriesGrid.Rows.Add(category.isim, category._Birim, category._BirimBaınaPuan, "Aktif");
     }
 }

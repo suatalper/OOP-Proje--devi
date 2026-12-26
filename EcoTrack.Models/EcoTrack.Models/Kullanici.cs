@@ -138,16 +138,19 @@ namespace EcoTrack.Models
             }
         }
 
+        public string Telefon { get; }
+
         #endregion
 
         #region 3 - Kurucu metot
 
-        public Kullanici(string isim, string soyisim, string eposta, string sifre)
+        public Kullanici(string isim, string soyisim, string eposta, string sifre, string telefon = "")
         {
             this.isim = isim;
             this.soyisim = soyisim;
             this.eposta = eposta;
             this._sifre = sifre;
+            Telefon = telefon.Trim();
             Rol = "Kullanıcı";
             ToplamPuan = 0f;
             _sonid++;
